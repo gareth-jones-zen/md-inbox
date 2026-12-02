@@ -313,6 +313,12 @@ runs. The trigger keys are fixed when the task is registered: after changing the
 (`autostart status` says when it's needed). `daily_at` at the top level, the old name, is still read, with a line in
 the log; setting it alongside `[schedule]` is an error.
 
+**Where the task lives (0.9.3).** In Task Scheduler's `\right-hand\<username>\` folder (`RIGHT_HAND_TASK_FOLDER`
+overrides it), and `autostart on` and `off` change only a task that runs this copy's exe, or one whose exe has gone
+(background-tools-lib's "Tasks in a folder per user"). A task registered by an earlier version stays in the root folder
+and keeps working; the next `autostart on` moves it there. With `RIGHT_HAND_TASKS=off` every task change is refused
+(for a test run); `autostart status` still reads.
+
 ## Building
 
 .NET 11 (see `global.json`), with the shared libraries from
