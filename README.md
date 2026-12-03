@@ -319,6 +319,10 @@ overrides it), and `autostart on` and `off` change only a task that runs this co
 and keeps working; the next `autostart on` moves it there. With `RIGHT_HAND_TASKS=off` every task change is refused
 (for a test run); `autostart status` still reads.
 
+**A refused change is one line (0.9.4).** When Task Scheduler refuses an `autostart` change (or the task is another
+copy's), the command prints the reason, with "Run `autostart on` again in a minute." where retrying may help, and
+exits 1.
+
 ## Building
 
 .NET 11 (see `global.json`), with the shared libraries from
