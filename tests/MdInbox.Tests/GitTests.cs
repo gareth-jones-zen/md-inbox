@@ -6,7 +6,7 @@ namespace MdInbox.Tests;
 /// the commit exits 3 for an edit (don't retry) and 1 for the archive.</summary>
 public sealed class GitTests : IDisposable
 {
-    private readonly string dir = Path.Combine(Path.GetTempPath(), "md-inbox-git-" + Guid.NewGuid().ToString("N"));
+    private readonly string dir = TestTemp.NewFolder("git");
 
     private const string Settings = """
         folder = "inbox"
@@ -40,18 +40,7 @@ public sealed class GitTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "inbox", "mine.md"), Mine + "\n");
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
-                File.SetAttributes(file, FileAttributes.Normal);
-            Directory.Delete(dir, true);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
+    public void Dispose() => TestTemp.Delete(dir);   // clears git's read-only objects first
 
     private (int Code, string Out, string Err) Run(params string[] args)
     {

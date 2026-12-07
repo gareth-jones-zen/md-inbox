@@ -3,7 +3,7 @@ namespace MdInbox.Tests;
 /// <summary>md-inbox on a temporary folder of lists shaped like the real ones.</summary>
 public sealed class InboxTests : IDisposable
 {
-    private readonly string dir = Path.Combine(Path.GetTempPath(), "md-inbox-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly string dir = TestTemp.NewFolder("inbox");
 
     private const string Settings =
         "folder = \"inbox\"\nskip_sections = [\"How to use\"]\nlog_file = \"md-inbox.log\"\n";
@@ -63,16 +63,7 @@ public sealed class InboxTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "inbox", "mine.md"), Mine + "\n");
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(dir, true);
-        }
-        catch (IOException)
-        {
-        }
-    }
+    public void Dispose() => TestTemp.Delete(dir);
 
     private Config Config => MdInbox.Config.Load(Path.Combine(dir, "config.toml"));
 

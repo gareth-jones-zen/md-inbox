@@ -6,15 +6,12 @@ namespace MdInbox.Tests;
 /// logon by default. daily_at at the top level is its old name, still read.</summary>
 public sealed class ScheduleTests : IDisposable
 {
-    private readonly string dir = Path.Combine(Path.GetTempPath(), "md-inbox-schedule-" + Guid.NewGuid().ToString("N"));
+    private readonly string dir = TestTemp.NewFolder("schedule");
     private const string Settings = "folder = \"inbox\"\nlog_file = \"md-inbox.log\"\n";
 
     public ScheduleTests() => Directory.CreateDirectory(Path.Combine(dir, "inbox"));
 
-    public void Dispose()
-    {
-        try { Directory.Delete(dir, true); } catch (IOException) { }
-    }
+    public void Dispose() => TestTemp.Delete(dir);
 
     private Config Load(string extra)
     {

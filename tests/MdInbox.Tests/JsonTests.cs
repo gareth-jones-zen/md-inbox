@@ -5,7 +5,7 @@ namespace MdInbox.Tests;
 /// <summary>list --json and due --json on a temporary folder of made-up lists.</summary>
 public sealed class JsonTests : IDisposable
 {
-    private readonly string dir = Path.Combine(Path.GetTempPath(), "md-inbox-json-" + Guid.NewGuid().ToString("N"));
+    private readonly string dir = TestTemp.NewFolder("json");
 
     private const string Settings = "folder = \"inbox\"\nskip_sections = [\"How to use\"]\nlog_file = \"md-inbox.log\"\n";
 
@@ -53,16 +53,7 @@ public sealed class JsonTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "inbox", "empty.md"), "# Empty\n\n## Things\n\n*None.*\n");
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(dir, true);
-        }
-        catch (IOException)
-        {
-        }
-    }
+    public void Dispose() => TestTemp.Delete(dir);
 
     private (int Code, string Out, string Err) Run(params string[] args)
     {

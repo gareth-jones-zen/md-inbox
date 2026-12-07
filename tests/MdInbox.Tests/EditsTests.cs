@@ -3,7 +3,7 @@ namespace MdInbox.Tests;
 /// <summary>add, close and redate on a temporary folder of lists shaped like the real ones.</summary>
 public sealed class EditsTests : IDisposable
 {
-    private readonly string dir = Path.Combine(Path.GetTempPath(), "md-inbox-edits-" + Guid.NewGuid().ToString("N"));
+    private readonly string dir = TestTemp.NewFolder("edits");
 
     private const string Settings = """
         folder = "inbox"
@@ -77,16 +77,7 @@ public sealed class EditsTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "inbox", "waiting.md"), Waiting + "\n");
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(dir, true);
-        }
-        catch (IOException)
-        {
-        }
-    }
+    public void Dispose() => TestTemp.Delete(dir);
 
     private string Read(string list) => File.ReadAllText(Path.Combine(dir, "inbox", list + ".md"));
 
