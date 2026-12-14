@@ -40,6 +40,7 @@ public static class Cli
         "        --section S                  only sections whose heading contains S\n" +
         "        --tag T                      only items whose [tag] contains T\n" +
         "        --closed                     the closed items waiting for the archive instead\n" +
+        "        --since DATE                 with --closed: and the archive's items closed on or after DATE\n" +
         "        --json                       as JSON, for another program (numbered the same way)\n" +
         "    md-inbox show LIST N             an item in full (N from `list`; cN for a closed one)\n" +
         "    md-inbox due [--days N]          dated items due within N days (default: the settings' due_ahead_days)\n" +
@@ -82,7 +83,7 @@ public static class Cli
         public List<string> Args = [];
         public bool Closed, DryRun, NoCommit, Scheduled, Bottom, Json;
         public int? Days;
-        public DateOnly? AsOf, Raised;
+        public DateOnly? AsOf, Raised, Since;
     }
 
     private sealed class ArgumentsException(string message) : Exception(message);
@@ -142,7 +143,10 @@ public static class Cli
     private static int List(Config config, Options options, CliHost host)
     {
         var lists = options.Args.Count == 0 ? Inbox.Lists(config) : options.Args.Select(a => Inbox.List(config, a)).ToList();
+        // --since: the archive's items closed since then too, each under the list its tag's [tags] home names.
+        var archived = options.Since is { } since ? Inbox.ArchivedSince(config, since) : [];
         var picked = lists.Select(list => (List: list, Items: (IReadOnlyList<Item>)(options.Closed ? list.Closed : list.Open)
+            .Concat(archived.Where(a => Inbox.HomeIs(config, a, list)))
             .Where(i => options.Section is null || i.Section.Contains(options.Section, StringComparison.OrdinalIgnoreCase))
             .Where(i => options.Tag is null || (i.Tag?.Contains(options.Tag, StringComparison.OrdinalIgnoreCase) ?? false))
             .ToList())).ToList();
@@ -164,10 +168,10 @@ public static class Cli
                     text.Append("  ").Append(section.Key).Append('\n');
                 foreach (var item in section)
                 {
-                    var number = (options.Closed ? "c" : "") + item.Number.ToString(CultureInfo.InvariantCulture);
+                    var number = item.Ref;
                     var date = (options.Closed ? item.ClosedOn : item.Date) is { } d ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "          ";
                     var tag = item.Tag is { } t ? $"[{t}] " : "";
-                    text.Append($"  {(options.Closed ? "" : "  ")}{number,4}. {date}  {tag}{item.Title}\n");
+                    text.Append($"  {(options.Closed ? "" : "  ")}{number,4}{(item.Archive is null ? "." : "")} {date}  {tag}{item.Title}\n");
                 }
             }
         }
@@ -196,7 +200,7 @@ public static class Cli
         var due = Inbox.DueItems(Inbox.Lists(config), today, ahead);
         if (options.Json)
         {
-            host.Out.Write(Json.Due(today, ahead, due));
+            host.Out.Write(Json.Due(config, today, ahead, due));
             return 0;
         }
         if (due.Count == 0)
@@ -491,6 +495,10 @@ public static class Cli
                 case ("list", "--closed"):
                     options.Closed = true;
                     break;
+                case ("list", "--since"):
+                    var from = Value(name, ref i, arg);
+                    options.Since = Inbox.ParseDate(from) ?? throw new ArgumentsException($"argument --since: expected a date (yyyy-mm-dd), not '{from}'");
+                    break;
                 case ("list" or "due", "--json"):
                     options.Json = true;
                     break;
@@ -563,6 +571,8 @@ public static class Cli
             throw new ArgumentsException($"the following arguments are required: {what}");
         if (options.Args.Count > max)
             throw new ArgumentsException($"unrecognized arguments: {string.Join(" ", options.Args.Skip(max))}");
+        if (options.Since is not null && !options.Closed)
+            throw new ArgumentsException("argument --since: only with --closed");
         if (options.Command == "autostart" && options.Args[0] is not ("on" or "off" or "restart" or "status"))
             throw new ArgumentsException($"argument action: invalid choice: '{options.Args[0]}' (choose from 'on', 'off', 'restart', 'status')");
         return options;

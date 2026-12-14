@@ -36,7 +36,7 @@ internal static class Json
             foreach (var item in items)
             {
                 w.WriteStartObject();
-                ItemFields(w, item, Inbox.DueOn(item));
+                ItemFields(w, config, item, Inbox.DueOn(item));
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -47,7 +47,7 @@ internal static class Json
     });
 
     /// <summary>What `due` prints: one entry per dated line, soonest first, with who and when it was raised.</summary>
-    public static string Due(DateOnly today, int ahead, IReadOnlyList<Due> due) => Write(w =>
+    public static string Due(Config config, DateOnly today, int ahead, IReadOnlyList<Due> due) => Write(w =>
     {
         w.WriteStartObject();
         w.WriteString("today", Iso(today));
@@ -58,7 +58,7 @@ internal static class Json
             var who = d.Item.Parts?.Who;
             w.WriteStartObject();
             w.WriteString("list", d.Item.List);
-            ItemFields(w, d.Item, d.When);
+            ItemFields(w, config, d.Item, d.When);
             w.WriteBoolean("overdue", d.When < today);
             w.WriteBoolean("dueToday", d.When == today);
             Date(w, "raised", who is null ? null : d.Item.Date);
@@ -71,16 +71,18 @@ internal static class Json
     });
 
     /// <summary>The fields every item has, in both commands.</summary>
-    private static void ItemFields(Utf8JsonWriter w, Item item, DateOnly? due)
+    private static void ItemFields(Utf8JsonWriter w, Config config, Item item, DateOnly? due)
     {
         w.WriteNumber("n", item.Number);
-        w.WriteString("ref", (item.Closed ? "c" : "") + item.Number.ToString(CultureInfo.InvariantCulture));
+        w.WriteString("ref", item.Ref);
         w.WriteString("section", item.Section);
+        w.WriteString("archive", item.Archive);
         Date(w, "date", item.Date);
         w.WriteString("tag", item.Tag);
         w.WriteString("title", item.Title);
         Date(w, "due", due);
         w.WriteString("who", item.Parts?.Who);
+        w.WriteString("home", Inbox.Home(config, item));
         w.WriteBoolean("closed", item.Closed);
         Date(w, "closedOn", item.Closed ? item.ClosedOn : null);
         w.WriteString("text", item.FirstLine);

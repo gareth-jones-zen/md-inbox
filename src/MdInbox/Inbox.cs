@@ -10,6 +10,15 @@ public sealed partial record Item(string List, string Section, int Number, int S
 {
     public string Text => string.Join("\n", Lines);
 
+    /// <summary>For an item read from the archive (`list --closed --since`), the month file it's in ("2026-11"); null
+    /// for an item in a list.</summary>
+    public string? Archive { get; init; }
+
+    /// <summary>What `show` and `reopen` take: n, or cn for a closed item; an archive item's is "2026-11/3", its month
+    /// and its place in that file (which neither command takes).</summary>
+    public string Ref => Archive is { } month ? $"{month}/{Number.ToString(CultureInfo.InvariantCulture)}"
+        : (Closed ? "c" : "") + Number.ToString(CultureInfo.InvariantCulture);
+
     /// <summary>The first line without its "- ", and, for a closed item, without the "✔ **Closed (date): what
     /// happened.** — " put in front of the original: the original item's own first line.</summary>
     private string Head
@@ -57,8 +66,11 @@ public sealed partial record Item(string List, string Section, int Number, int S
     public DateOnly? Date => FirstDate(Head);
 
     /// <summary>When a closed item closed: the first "Closed (yyyy-mm-dd)", else its first date.</summary>
-    public DateOnly? ClosedOn =>
-        ClosedDate().Match(Text) is { Success: true } m ? Parse(m.Groups[1].Value) : FirstDate(Text);
+    public DateOnly? ClosedOn => StatedClosedOn ?? FirstDate(Text);
+
+    /// <summary>The date of its first "Closed (yyyy-mm-dd)", and nothing guessed: null when it has none.</summary>
+    public DateOnly? StatedClosedOn =>
+        ClosedDate().Match(Text) is { Success: true } m ? Parse(m.Groups[1].Value) : null;
 
     /// <summary>The first [Tag] on its (original) first line (not a markdown link's text), whole: "Waiting: Ann
     /// Lee, 20 Nov 2026".</summary>
@@ -257,6 +269,56 @@ public static partial class Inbox
         item.Closed ? null : DatedLines(item).Select(d => (DateOnly?)d.When).Min();
 
     // ---- archive --------------------------------------------------------------------------------------------------
+
+    [GeneratedRegex(@"^\d{4}-\d{2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex MonthName();
+
+    /// <summary>The archive's items that closed on or after a date, newest month first and in each file's order: read
+    /// from {archive}/YYYY-MM.md for since's month and later. Only items whose "Closed (yyyy-mm-dd)" can be read count
+    /// (an older format without one is skipped, never guessed). Number is the item's place in its month's file.</summary>
+    public static List<Item> ArchivedSince(Config config, DateOnly since)
+    {
+        if (!Directory.Exists(config.ArchiveFolder))
+            return [];
+        var from = since.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        var months = Directory.GetFiles(config.ArchiveFolder, "*.md")
+            .Select(p => System.IO.Path.GetFileNameWithoutExtension(p))
+            .Where(m => MonthName().IsMatch(m) && string.CompareOrdinal(m, from) >= 0)
+            .OrderByDescending(m => m, StringComparer.Ordinal);
+        var found = new List<Item>();
+        foreach (var month in months)
+        {
+            var lines = File.ReadAllText(System.IO.Path.Combine(config.ArchiveFolder, month + ".md"))
+                .Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').ToList();
+            var n = 0;
+            for (var at = 0; at < lines.Count; at++)
+            {
+                if (!lines[at].StartsWith("- ", StringComparison.Ordinal))
+                    continue;
+                var stop = at + 1;
+                while (stop < lines.Count && !lines[stop].StartsWith("## ", StringComparison.Ordinal)
+                       && (lines[stop].Trim().Length == 0 || char.IsWhiteSpace(lines[stop][0])))
+                    stop++;
+                var last = stop;
+                while (last > at + 1 && lines[last - 1].Trim().Length == 0)
+                    last--;
+                var item = new Item(month, "archive", ++n, at, last, lines.GetRange(at, last - at), true) { Archive = month };
+                if (item.StatedClosedOn is { } on && on >= since)
+                    found.Add(item);
+                at = stop - 1;
+            }
+        }
+        return found;
+    }
+
+    /// <summary>Where the settings' [tags] put an item's tag, as "list / section" (or "list"): whose 1:1 a "[Dan 1:1]"
+    /// item is, even once it's closed. Null when it has no tag or the tag isn't in [tags].</summary>
+    public static string? Home(Config config, Item item) =>
+        Mapped(config, item.Tag) is { } m ? (m.Section is { } section ? $"{m.List} / {section}" : m.List) : null;
+
+    /// <summary>Whether an item's [tags] home is this list (an archive item is listed under it).</summary>
+    internal static bool HomeIs(Config config, Item item, InboxList list) =>
+        Mapped(config, item.Tag) is { } m && IsList(config, m.List, list);
 
     /// <summary>What an archive run moved: (list, month, item) for each, and the files it changed.</summary>
     public sealed record ArchiveResult(IReadOnlyList<(string List, string Month, Item Item)> Moved, IReadOnlyList<string> Changed);

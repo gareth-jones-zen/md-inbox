@@ -72,6 +72,7 @@ md-inbox list [LIST...]          the open items, numbered, under their sections 
     --section S                  only sections whose heading contains S
     --tag T                      only items whose tag contains T
     --closed                     the closed items waiting for the archive (numbered c1, c2...)
+    --since DATE                 with --closed: and the archive's items closed on or after DATE (below)
     --json                       as JSON, for another program (below)
 md-inbox show LIST N             an item in full (N from list; cN for a closed one)
 md-inbox due [--days N]          dated actions due within N days (default: due_ahead_days)
@@ -131,11 +132,13 @@ whatever the console's code page, and always valid JSON: no items is an empty `i
           "n": 1,
           "ref": "1",
           "section": "Waiting",
+          "archive": null,
           "date": "2026-11-20",
           "tag": "Waiting: Cleo Marsh, 24 Nov 2026",
           "title": "The café floor plan",
           "due": "2026-11-24",
           "who": "Cleo Marsh",
+          "home": "waiting / Waiting",
           "closed": false,
           "closedOn": null,
           "text": "**2026-11-20:** **[Waiting: Cleo Marsh, 24 Nov 2026] The café floor plan.** Asked on Teams.",
@@ -154,15 +157,26 @@ whatever the console's code page, and always valid JSON: no items is an empty `i
 | `name`, `file`, `path` | The list's name (as LIST takes it); its file relative to `[git]`'s `repo` (else to the folder holding the lists' folder), with `/`; and in full |
 | `sections` | The list's sections, in order, empty ones too (not the closed one, nor `skip_sections`): what `add` and `move` can take |
 | `n` | The item's number, as `list` gives it: `show`, `close`, `redate` and `move` take it. Like `list`'s, it changes as items are added and closed |
-| `ref` | What `show` takes: `n`, or `c` and `n` for a closed item (`--closed`), which is what `reopen` takes |
+| `ref` | What `show` takes: `n`, or `c` and `n` for a closed item (`--closed`), which is what `reopen` takes. An archive item's (`--since`) is its month and its place in that month's file, `2026-11/3`, which neither takes |
+| `archive` | For an archive item (`--since`), the month file it's in (`2026-11`), and its `section` is `archive`; else `null` |
 | `date`, `tag`, `title` | As [above](#the-shape-it-expects); `null` when it has none |
 | `due` | The date `due` goes by: the earliest of a dated tag and the item's lines that start with a date (`null` if none, and for a closed item) |
 | `who` | Who the tag names (`[Waiting: Cleo Marsh, ...]`), else `null` |
+| `home` | Where `[tags]` puts the item's tag, as `"list / section"` (or `"list"`): `"one-to-ones / Sam Rivers"` for a `[Sam 1:1]` item says whose it is even once it's closed, when its section is `Recently closed`. `null` with no tag, or one `[tags]` doesn't have |
 | `closed`, `closedOn` | Whether it's a closed item, and the date it closed (else `null`) |
 | `text` | Its first line, markdown, without the `- ` |
 | `subitems` | Each sub-bullet's text, without its bullet. Anything under a sub-bullet (a deeper bullet, a continued line) joins it on a new line; text under the item before its first sub-bullet is only in `markdown` |
 | `markdown` | The whole item, as it is in the file (with `\n` line endings) |
 | `line` | The line its first line is on in the file, from 1 |
+
+**`list --closed --since DATE`** (with or without `--json`) gives each list's `Recently closed` items as `--closed`
+does, then the archive's items that closed on or after DATE, newest month first and in each file's order: read from
+the archive's `YYYY-MM.md` files for DATE's month and later. An archive file doesn't say which list an item came from,
+so **each goes under the list its tag's `[tags]` place names** (a `[Waiting: ...]` item under `waiting`), and is left
+out when its tag isn't in `[tags]` or that list isn't asked for. **An item whose close date can't be read** (one
+without `Closed (yyyy-mm-dd)`, as an older format wrote) **is left out, never guessed.** `--section` and `--tag` apply
+to them as to the rest. For a program asking "was this open on a date?", one read of the open items and one of
+`--closed --since` that date covers it.
 
 **`due --json [--days N]`** gives `today`, the window in `days`, and one entry in `items` for each line `due` prints,
 soonest first: `list`, the item's fields as above (with `due` the date of *this* line, as an item can be due on two
