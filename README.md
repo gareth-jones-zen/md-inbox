@@ -232,7 +232,9 @@ lines), and
 - **N is from a fresh `list`**: numbers change as items are added and closed. Each command prints the item as it now
   reads, logs it, and with `[git]` commits that list's file (and only that; a `move` between lists commits both).
 - **Line endings are kept:** a list with CRLF line endings stays CRLF. If the repository refuses the commit,
-  the edit is still saved and it exits 3: don't run it again.
+  the edit is still saved and it exits 3: don't run it again. That includes a repository a sync client (OneDrive) has
+  rolled back (0.10.1, background-tools-lib's `SyncRollback`): the commit is refused before anything is staged, so
+  nothing older is committed over recent work; repair it first (`right-hand repair-git` where the kit is installed).
 
 For example, closing an item by mistake and putting it back where it was:
 
@@ -261,7 +263,8 @@ puts it at the top) and passes both to `reopen`.
 A closed item that closed more than `keep_days` ago moves, word for word, to `{archive_folder}/YYYY-MM.md` for the
 month it closed, newest first: a new month's file gets a heading, an existing one gets the items at the top. A
 `Recently closed` section left empty says `*None.*`. Nothing is deleted. With `[git]`, the files it changed (and only
-those) are committed and, if asked, pushed.
+those) are committed and, if asked, pushed. A rolled-back repository refuses that commit too (exit 1; the items stay
+moved).
 
 ## Sharing settings with other tools: `base`
 
